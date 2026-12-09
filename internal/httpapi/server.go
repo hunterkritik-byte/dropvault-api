@@ -27,6 +27,7 @@ type Server struct {
 	scanner malwareScanner
 	limiter *rateLimiter
 	cfg config.Config
+	auth *neonVerifier
 }
 
 func New(db *sql.DB, store *storage.S3, scan malwareScanner, cfg config.Config) http.Handler {
@@ -38,13 +39,10 @@ func NewWithDVSE(db *sql.DB, local *dvse.Engine, scan malwareScanner, cfg config
 }
 
 func newServer(db *sql.DB, store *storage.S3, local *dvse.Engine, scan malwareScanner, cfg config.Config) http.Handler {
-	s := &Server{db: db, store: store, local: local, scanner: scan, cfg: cfg, limiter: newRateLimiter()}
+	s := &Server{db: db, store: store, local: local, scanner: scan, cfg: cfg, limiter: newRateLimiter(), auth: newNeonVerifier(cfg)}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", s.health)
 	mux.HandleFunc("GET /api/v1/ready", s.ready)
-	mux.Handle("POST /api/v1/auth/register", s.limiter.limit(5,time.Minute,http.HandlerFunc(s.register)))
-	mux.Handle("POST /api/v1/auth/login", s.limiter.limit(10,time.Minute,http.HandlerFunc(s.login)))
-	mux.HandleFunc("POST /api/v1/auth/logout", s.logout)
 	mux.Handle("GET /api/v1/auth/me", s.requireAuth(http.HandlerFunc(s.me)))
 	mux.Handle("POST /api/v1/uploads", s.requireAuth(s.limiter.limit(20,time.Minute,http.HandlerFunc(s.createUpload))))
 	mux.Handle("PUT /api/v1/uploads/{id}/content", s.requireAuth(s.limiter.limit(20,time.Minute,http.HandlerFunc(s.uploadLocalContent))))
@@ -73,7 +71,7 @@ func (s *Server) cors(next http.Handler) http.Handler {
 			w.Header().Set("Access-Control-Allow-Origin",origin)
 			w.Header().Set("Access-Control-Allow-Credentials","true")
 			w.Header().Set("Vary","Origin")
-			w.Header().Set("Access-Control-Allow-Headers","Content-Type")
+			w.Header().Set("Access-Control-Allow-Headers","Content-Type, Authorization")
 			w.Header().Set("Access-Control-Allow-Methods","GET, POST, PUT, DELETE, OPTIONS")
 		}
 		if r.Method==http.MethodOptions { w.WriteHeader(http.StatusNoContent); return }
