@@ -18,7 +18,7 @@ import (
 )
 
 const maxShareHours = 24 * 30
-const maxUserStorageBytes int64 = 1 << 30
+const maxPlatformStorageBytes int64 = 10 << 30
 const uploadURLLifetime = 10 * time.Minute
 
 type uploadRequest struct {
@@ -67,10 +67,10 @@ func (s *Server) createUpload(w http.ResponseWriter,r *http.Request) {
 	tx,err:=s.db.BeginTx(r.Context(),nil)
 	if err!=nil { writeError(w,500,"database_error","Could not create upload");return }
 	defer tx.Rollback()
-	if _,err=tx.ExecContext(r.Context(),"SELECT pg_advisory_xact_lock(hashtextextended($1,0))",userIDFrom(r));err!=nil { writeError(w,500,"database_error","Could not reserve storage quota");return }
+	if _,err=tx.ExecContext(r.Context(),"SELECT pg_advisory_xact_lock(hashtextextended($1,0))","dropvault-global-storage-quota");err!=nil { writeError(w,500,"database_error","Could not reserve storage quota");return }
 	var used int64
-	if err=tx.QueryRowContext(r.Context(),"SELECT COALESCE(SUM(size_bytes),0)::BIGINT FROM files WHERE owner_id=$1 AND scan_status<>'rejected' AND (expires_at IS NULL OR expires_at>NOW())",userIDFrom(r)).Scan(&used);err!=nil { writeError(w,500,"database_error","Could not check storage quota");return }
-	if used+input.SizeBytes>maxUserStorageBytes { writeError(w,413,"storage_quota_exceeded","This account has reached its 1 GB storage limit");return }
+	if err=tx.QueryRowContext(r.Context(),"SELECT COALESCE(SUM(size_bytes),0)::BIGINT FROM files WHERE scan_status<>'rejected' AND (expires_at IS NULL OR expires_at>NOW())").Scan(&used);err!=nil { writeError(w,500,"database_error","Could not check storage quota");return }
+	if used+input.SizeBytes>maxPlatformStorageBytes { writeError(w,413,"storage_quota_exceeded","DropVault has reached its shared 10 GB storage limit");return }
 	_,err=tx.ExecContext(r.Context(),`INSERT INTO files(id,owner_id,original_name,object_key,content_type,size_bytes,scan_status,expires_at) VALUES($1,$2,$3,$4,$5,$6,'pending_scan',$7)`,id,userIDFrom(r),name,key,contentType,input.SizeBytes,expires)
 	if err!=nil { writeError(w,500,"database_error","Could not create upload");return }
 	if err=tx.Commit();err!=nil { writeError(w,500,"database_error","Could not reserve upload");return }
