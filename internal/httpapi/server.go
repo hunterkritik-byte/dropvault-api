@@ -27,6 +27,7 @@ type Server struct {
 	scanner malwareScanner
 	limiter *rateLimiter
 	cfg config.Config
+	auth *neonVerifier
 }
 
 func New(db *sql.DB, store *storage.S3, scan malwareScanner, cfg config.Config) http.Handler {
