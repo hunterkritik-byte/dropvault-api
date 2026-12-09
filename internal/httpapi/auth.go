@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"\n\t"database/sql"\n\t"time"
+	"net/http"\n\t"database/sql"\n\t"io"
 	"strings"
 	"sync"
 	"time"
@@ -63,7 +63,7 @@ func (v *neonVerifier) publicKey(ctx context.Context, kid string) (ed25519.Publi
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK { return nil, fmt.Errorf("auth signing keys returned HTTP %d", resp.StatusCode) }
 		var document jwksDocument
-		if err := json.NewDecoder(http.MaxBytesReader(nil, resp.Body, 1<<20)).Decode(&document); err != nil { return nil, fmt.Errorf("decode auth signing keys: %w", err) }
+		if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&document); err != nil { return nil, fmt.Errorf("decode auth signing keys: %w", err) }
 		keys := make(map[string]ed25519.PublicKey)
 		for _, item := range document.Keys {
 			if item.KeyType != "OKP" || item.Curve != "Ed25519" || item.KeyID == "" { continue }
