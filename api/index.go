@@ -10,7 +10,6 @@ import (
 
 	"github.com/hunterkritik-byte/dropvault-api/internal/config"
 	"github.com/hunterkritik-byte/dropvault-api/internal/database"
-	"github.com/hunterkritik-byte/dropvault-api/internal/dvse"
 	"github.com/hunterkritik-byte/dropvault-api/internal/httpapi"
 	"github.com/hunterkritik-byte/dropvault-api/internal/scanner"
 	"github.com/hunterkritik-byte/dropvault-api/internal/storage"
@@ -28,8 +27,6 @@ func Handler(w http.ResponseWriter, r *http.Request) {
 		r.URL.RawQuery = ""
 	}
 
-	// Health is deliberately independent of database and storage configuration,
-	// so deployment checks can verify that the API function is reachable.
 	if r.Method == http.MethodGet && r.URL.Path == "/api/v1/health" {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
@@ -63,6 +60,10 @@ func initialize() {
 		initErr = err
 		return
 	}
+	if cfg.StorageBackend == "dvse" {
+		initErr = errVercelDVSE
+		return
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
@@ -74,21 +75,6 @@ func initialize() {
 	}
 
 	av := scanner.ClamAV{Address: cfg.ClamAVAddress, Timeout: 3 * time.Minute}
-	if cfg.StorageBackend == "dvse" {
-		local, err := dvse.New(dvse.Config{
-			RootDir: cfg.DVSERootDir,
-			MaxObjectSize: cfg.MaxFileBytes,
-			MaxStorageBytes: cfg.DVSEMaxStorageBytes,
-		})
-		if err != nil {
-			_ = db.Close()
-			initErr = err
-			return
-		}
-		apiHandler = httpapi.NewWithDVSE(db, local, av, cfg)
-		return
-	}
-
 	objects, err := storage.NewS3(cfg.S3Endpoint, cfg.S3AccessKey, cfg.S3SecretKey, cfg.S3Bucket, cfg.S3Region, cfg.S3UseSSL)
 	if err != nil {
 		_ = db.Close()
@@ -96,4 +82,12 @@ func initialize() {
 		return
 	}
 	apiHandler = httpapi.New(db, objects, av, cfg)
+}
+
+var errVercelDVSE = &vercelStorageError{}
+
+type vercelStorageError struct{}
+
+func (*vercelStorageError) Error() string {
+	return "local DVSE is disabled on Vercel Functions because its filesystem is temporary; use persistent storage or the future remote DVSE adapter"
 }

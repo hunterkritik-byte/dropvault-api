@@ -37,6 +37,12 @@ With `STORAGE_BACKEND=dvse`, objects are stored beneath `DVSE_ROOT_DIR`. The def
 
 With `STORAGE_BACKEND=s3`, provide the `S3_*` credentials for private S3-compatible object storage.
 
+## Vercel API deployment
+
+The `api/index.go` entrypoint adapts the Go API to Vercel's Go Functions runtime, and `vercel.json` rewrites `/api/v1/*` to that handler. The health endpoint works without service credentials. Authentication and other application routes require the database, scanner, storage, CORS, and cookie environment variables to be configured in the Vercel project.
+
+**Do not set `STORAGE_BACKEND=dvse` on Vercel Functions.** Their local filesystem is temporary and cannot safely hold user files. The Vercel adapter intentionally refuses local DVSE mode to prevent accidental data loss. We will add a remote/persistent DVSE storage adapter separately. Vercel Functions are request-driven, not an always-running Go process.
+
 ## Container
 
 ```bash
@@ -45,7 +51,3 @@ docker run --env-file .env -p 8080:8080 -v dropvault-data:/var/lib/dropvault dro
 ```
 
 Provision PostgreSQL and ClamAV separately. Keep all credentials out of Git.
-
-## Hosting note
-
-Vercel can host the static DropVault web frontend. This Go service is a long-running HTTP server and DVSE requires persistent local disk, so this implementation is **not deployable as a Vercel Function**. Host the API on a service that supports containers and persistent volumes, then configure the frontend's `VITE_API_BASE_URL` to the API's HTTPS subdomain. A custom domain is not required.
