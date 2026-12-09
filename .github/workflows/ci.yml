@@ -32,4 +32,5 @@ jobs:
           fi
       - run: go test ./...
       - run: go vet ./...
-      - run: go build ./cmd/api
+      - name: Build API server
+        run: go build -o /tmp/dropvault-api ./cmd/api
