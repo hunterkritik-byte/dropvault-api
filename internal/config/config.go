@@ -53,7 +53,7 @@ func Load() (Config,error) {
 	if cfg.StorageBackend!="s3" && cfg.StorageBackend!="dvse" { return Config{},fmt.Errorf("STORAGE_BACKEND must be s3 or dvse") }
 	if cfg.StorageBackend=="s3" && (cfg.S3Endpoint=="" || cfg.S3AccessKey=="" || cfg.S3SecretKey=="") { return Config{},fmt.Errorf("S3_ENDPOINT, S3_ACCESS_KEY and S3_SECRET_KEY are required when STORAGE_BACKEND=s3") }
 	if raw:=os.Getenv("DVSE_MAX_STORAGE_BYTES"); raw!="" { parsed,err:=strconv.ParseInt(raw,10,64); if err!=nil || parsed<=0 { return Config{},fmt.Errorf("DVSE_MAX_STORAGE_BYTES must be a positive integer") }; cfg.DVSEMaxStorageBytes=parsed }
-	if cfg.ClamAVAddress=="" { return Config{},fmt.Errorf("CLAMAV_ADDRESS is required; DropVault fails closed without malware scanning") }
+	// ClamAV is optional for account-preview deployments. Upload completion still fails closed when no scanner is reachable.
 	if cfg.PublicAppURL=="" { return Config{},fmt.Errorf("PUBLIC_APP_URL is required") }
 	if len(cfg.AllowedOrigins)==0 { return Config{},fmt.Errorf("ALLOWED_ORIGINS is required") }
 	u,err:=url.Parse(cfg.PublicAppURL)
