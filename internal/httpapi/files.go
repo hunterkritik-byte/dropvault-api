@@ -52,6 +52,10 @@ func cleanFilename(name string) string {
 }
 
 func (s *Server) createUpload(w http.ResponseWriter,r *http.Request) {
+	if s.cfg.ClamAVAddress == "" {
+		writeError(w, http.StatusServiceUnavailable, "uploads_temporarily_disabled", "Uploads are paused in this preview until malware scanning is configured")
+		return
+	}
 	var input uploadRequest
 	if !decodeJSON(w,r,&input) { return }
 	name:=cleanFilename(input.Name)
