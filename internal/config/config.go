@@ -11,6 +11,8 @@ import (
 type Config struct {
 	Addr string
 	DatabaseURL string
+	NeonAuthBaseURL string
+	NeonAuthJWKSURL string
 	S3Endpoint string
 	S3AccessKey string
 	S3SecretKey string
@@ -30,10 +32,15 @@ type Config struct {
 func Load() (Config,error) {
 	origins:=strings.Split(os.Getenv("ALLOWED_ORIGINS"),",")
 	allowed:=make([]string,0,len(origins))
-	for _,origin:=range origins { origin=strings.TrimRight(strings.TrimSpace(origin),"/"); if origin!="" { allowed=append(allowed,origin) } }
+	for _,origin:=range origins {
+		origin=strings.TrimRight(strings.TrimSpace(origin),"/")
+		if origin!="" { allowed=append(allowed,origin) }
+	}
 	cfg:=Config{
 		Addr:env("DROPVAULT_ADDR",":8080"),
-		DatabaseURL:os.Getenv("DATABASE_URL"),\n\t\tNeonAuthBaseURL:strings.TrimRight(os.Getenv("NEON_AUTH_BASE_URL"),"/"),\n\t\tNeonAuthJWKSURL:os.Getenv("NEON_AUTH_JWKS_URL"),
+		DatabaseURL:os.Getenv("DATABASE_URL"),
+		NeonAuthBaseURL:strings.TrimRight(os.Getenv("NEON_AUTH_BASE_URL"),"/"),
+		NeonAuthJWKSURL:os.Getenv("NEON_AUTH_JWKS_URL"),
 		S3Endpoint:os.Getenv("S3_ENDPOINT"),
 		S3AccessKey:os.Getenv("S3_ACCESS_KEY"),
 		S3SecretKey:os.Getenv("S3_SECRET_KEY"),
@@ -49,10 +56,15 @@ func Load() (Config,error) {
 		DVSERootDir:env("DVSE_ROOT_DIR","./data/dropvault"),
 		DVSEMaxStorageBytes:10<<30,
 	}
-	if cfg.DatabaseURL=="" { return Config{},fmt.Errorf("DATABASE_URL is required") }\n\tif cfg.NeonAuthBaseURL=="" || cfg.NeonAuthJWKSURL=="" { return Config{},fmt.Errorf("NEON_AUTH_BASE_URL and NEON_AUTH_JWKS_URL are required") }
+	if cfg.DatabaseURL=="" { return Config{},fmt.Errorf("DATABASE_URL is required") }
+	if cfg.NeonAuthBaseURL=="" || cfg.NeonAuthJWKSURL=="" { return Config{},fmt.Errorf("NEON_AUTH_BASE_URL and NEON_AUTH_JWKS_URL are required") }
 	if cfg.StorageBackend!="s3" && cfg.StorageBackend!="dvse" { return Config{},fmt.Errorf("STORAGE_BACKEND must be s3 or dvse") }
 	if cfg.StorageBackend=="s3" && (cfg.S3Endpoint=="" || cfg.S3AccessKey=="" || cfg.S3SecretKey=="") { return Config{},fmt.Errorf("S3_ENDPOINT, S3_ACCESS_KEY and S3_SECRET_KEY are required when STORAGE_BACKEND=s3") }
-	if raw:=os.Getenv("DVSE_MAX_STORAGE_BYTES"); raw!="" { parsed,err:=strconv.ParseInt(raw,10,64); if err!=nil || parsed<=0 { return Config{},fmt.Errorf("DVSE_MAX_STORAGE_BYTES must be a positive integer") }; cfg.DVSEMaxStorageBytes=parsed }
+	if raw:=os.Getenv("DVSE_MAX_STORAGE_BYTES"); raw!="" {
+		parsed,err:=strconv.ParseInt(raw,10,64)
+		if err!=nil || parsed<=0 { return Config{},fmt.Errorf("DVSE_MAX_STORAGE_BYTES must be a positive integer") }
+		cfg.DVSEMaxStorageBytes=parsed
+	}
 	// ClamAV is optional for account-preview deployments. Upload completion still fails closed when no scanner is reachable.
 	if cfg.PublicAppURL=="" { return Config{},fmt.Errorf("PUBLIC_APP_URL is required") }
 	if len(cfg.AllowedOrigins)==0 { return Config{},fmt.Errorf("ALLOWED_ORIGINS is required") }
