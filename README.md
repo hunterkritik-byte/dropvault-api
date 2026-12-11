@@ -17,7 +17,7 @@ Standalone Go API for [DropVault](https://github.com/hunterkritik-byte/dropvault
 
 ## Local development
 
-Requires Go 1.24+, PostgreSQL, and ClamAV daemon on TCP 3310.
+Requires Go 1.24+ and PostgreSQL. Full file uploads require a private ClamAV daemon on TCP 3310. A limited free `UPLOAD_SCAN_MODE=text-only` mode is also available for `.txt`, `.md`, and `.json` files up to 5 MiB; it validates UTF-8 text and rejects binary control characters but is **not antivirus scanning**.
 
 ```bash
 cp .env.example .env
@@ -31,7 +31,7 @@ Migrations are embedded and applied at startup. The server listens on :8080 by d
 
 ## Configuration and storage
 
-Set `DATABASE_URL`, `PUBLIC_APP_URL`, `ALLOWED_ORIGINS`, and `CLAMAV_ADDRESS`. The frontend must set `VITE_API_BASE_URL` to this API's HTTPS origin. Set `ALLOWED_ORIGINS` to the exact frontend origin (no wildcard) and `COOKIE_SECURE=true` for HTTPS.
+Set `DATABASE_URL`, `PUBLIC_APP_URL`, `ALLOWED_ORIGINS`, and (for full file uploads) `CLAMAV_ADDRESS`. Set `UPLOAD_SCAN_MODE=clamav` for normal uploads or `UPLOAD_SCAN_MODE=text-only` for the restricted free text mode. The frontend must set `VITE_API_BASE_URL` to this API's HTTPS origin. Set `ALLOWED_ORIGINS` to the exact frontend origin (no wildcard) and `COOKIE_SECURE=true` for HTTPS. Text-only mode is a limited content check, not malware detection; do not use it for binaries, archives, documents with active content, or executable files.
 
 With `STORAGE_BACKEND=dvse`, objects are stored beneath `DVSE_ROOT_DIR`. The default 10 GiB is a logical shared quota, **not disk provisioned by the application**. The host must supply persistent disk. DVSE is currently single-process/single-node; do not run multiple API replicas against one storage directory. Back up the data volume and PostgreSQL.
 
