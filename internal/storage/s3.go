@@ -26,15 +26,12 @@ func (s *S3) EnsureBucket(ctx context.Context, region string) error {
 	return nil
 }
 func (s *S3) PresignUpload(ctx context.Context,key,contentType string,expectedBytes int64,expiry time.Duration)(*url.URL,map[string]string,error) {
-	policy:=minio.NewPostPolicy()
-	if err:=policy.SetBucket(s.bucket);err!=nil{return nil,nil,err}
-	if err:=policy.SetKey(key);err!=nil{return nil,nil,err}
-	if err:=policy.SetContentLengthRange(expectedBytes,expectedBytes);err!=nil{return nil,nil,err}
-	if err:=policy.SetContentType(contentType);err!=nil{return nil,nil,err}
-	if err:=policy.SetExpires(time.Now().Add(expiry));err!=nil{return nil,nil,err}
-	u,fields,err:=s.client.PresignedPostPolicy(ctx,policy)
-	if err!=nil{return nil,nil,fmt.Errorf("create upload policy: %w",err)}
-	return u,fields,nil
+	// Filebase's S3-compatible endpoint does not implement browser POST-policy uploads.
+	// Use a presigned S3 PUT instead; completeUpload verifies the stored object's size
+	// before scanning or making it available.
+	u,err:=s.client.PresignedPutObject(ctx,s.bucket,key,expiry)
+	if err!=nil{return nil,nil,fmt.Errorf("create upload URL: %w",err)}
+	return u,nil,nil
 }
 func (s *S3) PresignGet(ctx context.Context, key, filename string, expiry time.Duration) (*url.URL, error) {
 	params := make(url.Values)
