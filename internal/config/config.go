@@ -49,7 +49,8 @@ func Load() (Config,error) {
 		S3Region:env("S3_REGION","us-east-1"),
 		S3UseSSL:envBool("S3_USE_SSL",true),
 		ClamAVAddress:os.Getenv("CLAMAV_ADDRESS"),
-		UploadScanMode:env("UPLOAD_SCAN_MODE","clamav"),
+		// Preview branch defaults to restricted UTF-8 text validation; production must explicitly configure ClamAV.
+		UploadScanMode:env("UPLOAD_SCAN_MODE","text-only"),
 		PublicAppURL:strings.TrimRight(os.Getenv("PUBLIC_APP_URL"),"/"),
 		AllowedOrigins:allowed,
 		CookieSecure:envBool("COOKIE_SECURE",true),
