@@ -3,6 +3,7 @@ package scanner
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"unicode"
@@ -14,6 +15,7 @@ type Scanner interface {
 }
 
 var ErrUnsafeContent = errors.New("file rejected by text-only safety checks")
+var ErrSourceRead = errors.New("could not read uploaded object for scanning")
 
 // TextOnly is a restricted content validator, not an antivirus scanner.
 // It accepts UTF-8 text and rejects binary/control characters.
@@ -31,7 +33,7 @@ func (s TextOnly) Scan(ctx context.Context, source io.Reader) error {
 	}
 	data, err := io.ReadAll(io.LimitReader(source, limit+1))
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %v", ErrSourceRead, err)
 	}
 	if int64(len(data)) > limit || !utf8.Valid(data) {
 		return ErrUnsafeContent
