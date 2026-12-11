@@ -91,7 +91,7 @@ func (s *Server) createUpload(w http.ResponseWriter,r *http.Request) {
 	}
 	uploadURL,uploadFields,err:=s.store.PresignUpload(r.Context(),key,contentType,input.SizeBytes,uploadURLLifetime)
 	if err!=nil { _,_=s.db.ExecContext(r.Context(),"DELETE FROM files WHERE id=$1",id);writeError(w,503,"storage_unavailable","File storage is temporarily unavailable");return }
-	writeJSON(w,http.StatusCreated,map[string]any{"file_id":id,"upload_url":uploadURL.String(),"upload_method":"POST","upload_fields":uploadFields,"expires_at":expires,"upload_url_expires_in_seconds":int(uploadURLLifetime.Seconds()),"max_file_bytes":s.cfg.MaxFileBytes})
+	writeJSON(w,http.StatusCreated,map[string]any{"file_id":id,"upload_url":uploadURL.String(),"upload_method":"PUT","upload_fields":uploadFields,"expires_at":expires,"upload_url_expires_in_seconds":int(uploadURLLifetime.Seconds()),"max_file_bytes":s.cfg.MaxFileBytes})
 }
 
 func (s *Server) completeUpload(w http.ResponseWriter,r *http.Request) {
