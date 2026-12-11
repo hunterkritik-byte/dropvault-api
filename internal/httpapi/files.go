@@ -111,9 +111,14 @@ func (s *Server) completeUpload(w http.ResponseWriter,r *http.Request) {
 		scanErr := s.scanner.Scan(r.Context(), reader)
 		closeErr := reader.Close()
 		if scanErr != nil {
+			log.Printf("upload scan failed for file %s: %v", id, scanErr)
 			if errors.Is(scanErr,malware.ErrInfected) || errors.Is(scanErr,malware.ErrUnsafeContent) {
 				_,_ = s.db.ExecContext(r.Context(),"UPDATE files SET scan_status='rejected' WHERE id=$1 AND owner_id=$2",id,userIDFrom(r))
 				writeError(w,422,"file_rejected","The file did not pass DropVault's file safety checks")
+				return
+			}
+			if errors.Is(scanErr, malware.ErrSourceRead) {
+				writeError(w,503,"storage_unavailable","The uploaded file could not be read from storage for scanning")
 				return
 			}
 			writeError(w,503,"scanner_unavailable","The file is quarantined because its safety scan could not complete")
@@ -136,11 +141,15 @@ func (s *Server) completeUpload(w http.ResponseWriter,r *http.Request) {
 	scanErr:=s.scanner.Scan(r.Context(),object)
 	closeErr:=object.Close()
 	if scanErr!=nil {
+		log.Printf("upload scan failed for file %s: %v", id, scanErr)
 		if errors.Is(scanErr,malware.ErrInfected) || errors.Is(scanErr,malware.ErrUnsafeContent) {
 			_ = s.store.Delete(r.Context(),quarantineKey)
 			_ = s.store.Delete(r.Context(),key)
 			_,_=s.db.ExecContext(r.Context(),"UPDATE files SET scan_status='rejected' WHERE id=$1 AND owner_id=$2",id,userIDFrom(r))
 			writeError(w,422,"file_rejected","The file did not pass DropVault's file safety checks");return
+		}
+		if errors.Is(scanErr, malware.ErrSourceRead) {
+			writeError(w,503,"storage_unavailable","The uploaded file could not be read from storage for scanning");return
 		}
 		writeError(w,503,"scanner_unavailable","The file is quarantined because its safety scan could not complete");return
 	}
