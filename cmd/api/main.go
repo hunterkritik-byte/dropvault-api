@@ -28,7 +28,8 @@ func main() {
 	if err != nil { log.Fatalf("database startup: %v", err) }
 	defer db.Close()
 
-	av := scanner.ClamAV{Address:cfg.ClamAVAddress,Timeout:3*time.Minute}
+	var av scanner.Scanner = scanner.ClamAV{Address:cfg.ClamAVAddress,Timeout:3*time.Minute}
+	if cfg.UploadScanMode == "text-only" { av = scanner.TextOnly{MaxBytes:5<<20} }
 	var handler http.Handler
 	var cleanupServer *httpapi.Server
 	if cfg.StorageBackend == "dvse" {

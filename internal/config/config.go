@@ -20,6 +20,7 @@ type Config struct {
 	S3Region string
 	S3UseSSL bool
 	ClamAVAddress string
+	UploadScanMode string
 	PublicAppURL string
 	AllowedOrigins []string
 	CookieSecure bool
@@ -48,6 +49,7 @@ func Load() (Config,error) {
 		S3Region:env("S3_REGION","us-east-1"),
 		S3UseSSL:envBool("S3_USE_SSL",true),
 		ClamAVAddress:os.Getenv("CLAMAV_ADDRESS"),
+		UploadScanMode:env("UPLOAD_SCAN_MODE","clamav"),
 		PublicAppURL:strings.TrimRight(os.Getenv("PUBLIC_APP_URL"),"/"),
 		AllowedOrigins:allowed,
 		CookieSecure:envBool("COOKIE_SECURE",true),
@@ -59,6 +61,7 @@ func Load() (Config,error) {
 	if cfg.DatabaseURL=="" { return Config{},fmt.Errorf("DATABASE_URL is required") }
 	if cfg.NeonAuthBaseURL=="" || cfg.NeonAuthJWKSURL=="" { return Config{},fmt.Errorf("NEON_AUTH_BASE_URL and NEON_AUTH_JWKS_URL are required") }
 	if cfg.StorageBackend!="s3" && cfg.StorageBackend!="dvse" { return Config{},fmt.Errorf("STORAGE_BACKEND must be s3 or dvse") }
+	if cfg.UploadScanMode!="clamav" && cfg.UploadScanMode!="text-only" { return Config{},fmt.Errorf("UPLOAD_SCAN_MODE must be clamav or text-only") }
 	if cfg.StorageBackend=="s3" && (cfg.S3Endpoint=="" || cfg.S3AccessKey=="" || cfg.S3SecretKey=="") { return Config{},fmt.Errorf("S3_ENDPOINT, S3_ACCESS_KEY and S3_SECRET_KEY are required when STORAGE_BACKEND=s3") }
 	if raw:=os.Getenv("DVSE_MAX_STORAGE_BYTES"); raw!="" {
 		parsed,err:=strconv.ParseInt(raw,10,64)
