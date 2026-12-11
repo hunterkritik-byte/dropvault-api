@@ -52,7 +52,7 @@ func cleanFilename(name string) string {
 }
 
 func (s *Server) createUpload(w http.ResponseWriter,r *http.Request) {
-	if s.cfg.ClamAVAddress == "" {
+	if s.cfg.ClamAVAddress == "" && s.cfg.UploadScanMode != "text-only" {
 		writeError(w, http.StatusServiceUnavailable, "uploads_temporarily_disabled", "Uploads are paused in this preview until malware scanning is configured")
 		return
 	}
@@ -60,9 +60,16 @@ func (s *Server) createUpload(w http.ResponseWriter,r *http.Request) {
 	if !decodeJSON(w,r,&input) { return }
 	name:=cleanFilename(input.Name)
 	if name=="" || name=="." { writeError(w,400,"invalid_filename","A valid file name is required");return }
+	if s.cfg.UploadScanMode=="text-only" {
+		ext:=strings.ToLower(filepath.Ext(name))
+		if ext!=".txt" && ext!=".md" && ext!=".json" { writeError(w,http.StatusUnsupportedMediaType,"text_only_file_type","Free text-only mode accepts .txt, .md, and .json files only");return }
+		if input.SizeBytes<1 || input.SizeBytes>5<<20 { writeError(w,http.StatusRequestEntityTooLarge,"text_only_size_limit","Free text-only mode has a 5 MB per-file limit");return }
+	}
 	if input.SizeBytes<1 || input.SizeBytes>s.cfg.MaxFileBytes { writeError(w,413,"file_too_large","File size must be between 1 byte and 100 MB");return }
 	contentType:="application/octet-stream"
-	if parsed,_,err:=mime.ParseMediaType(input.ContentType);err==nil && len(parsed)<=127 { contentType=parsed }
+	if s.cfg.UploadScanMode!="text-only" {
+		if parsed,_,err:=mime.ParseMediaType(input.ContentType);err==nil && len(parsed)<=127 { contentType=parsed }
+	}
 	if input.ExpiresInHours==0 { input.ExpiresInHours=24*30 }
 	if input.ExpiresInHours<1 || input.ExpiresInHours>maxShareHours { writeError(w,400,"invalid_expiry","File expiration must be between 1 hour and 30 days");return }
 	id,err:=newID();if err!=nil { writeError(w,500,"internal_error","Could not create upload");return }
@@ -104,9 +111,9 @@ func (s *Server) completeUpload(w http.ResponseWriter,r *http.Request) {
 		scanErr := s.scanner.Scan(r.Context(), reader)
 		closeErr := reader.Close()
 		if scanErr != nil {
-			if errors.Is(scanErr,malware.ErrInfected) {
+			if errors.Is(scanErr,malware.ErrInfected) || errors.Is(scanErr,malware.ErrUnsafeContent) {
 				_,_ = s.db.ExecContext(r.Context(),"UPDATE files SET scan_status='rejected' WHERE id=$1 AND owner_id=$2",id,userIDFrom(r))
-				writeError(w,422,"file_rejected","The file did not pass the malware safety scan")
+				writeError(w,422,"file_rejected","The file did not pass DropVault's file safety checks")
 				return
 			}
 			writeError(w,503,"scanner_unavailable","The file is quarantined because its safety scan could not complete")
@@ -129,11 +136,11 @@ func (s *Server) completeUpload(w http.ResponseWriter,r *http.Request) {
 	scanErr:=s.scanner.Scan(r.Context(),object)
 	closeErr:=object.Close()
 	if scanErr!=nil {
-		if errors.Is(scanErr,malware.ErrInfected) {
+		if errors.Is(scanErr,malware.ErrInfected) || errors.Is(scanErr,malware.ErrUnsafeContent) {
 			_ = s.store.Delete(r.Context(),quarantineKey)
 			_ = s.store.Delete(r.Context(),key)
 			_,_=s.db.ExecContext(r.Context(),"UPDATE files SET scan_status='rejected' WHERE id=$1 AND owner_id=$2",id,userIDFrom(r))
-			writeError(w,422,"file_rejected","The file did not pass the malware safety scan");return
+			writeError(w,422,"file_rejected","The file did not pass DropVault's file safety checks");return
 		}
 		writeError(w,503,"scanner_unavailable","The file is quarantined because its safety scan could not complete");return
 	}
